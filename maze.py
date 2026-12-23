@@ -81,8 +81,8 @@ def bfs_solve(grid: Grid,
     """Находит кратчайший путь в лабиринте поиском в ширину."""
     rows = len(grid)
     cols = len(grid[0]) if rows else 0
-    if rows < 1 or cols < 1:
-        raise ValueError("Пустой лабиринт")
+    if rows < 3 or cols < 3:
+        raise ValueError(f"Лабиринт слишком маленький: {rows}x{cols}, нужно минимум 3x3")
 
     if start is None:
         start = (1, 1)

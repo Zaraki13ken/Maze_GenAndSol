@@ -12,7 +12,7 @@ Grid = List[List[int]]
 
 
 def _print_maze(grid: Grid, solution: Optional[List[tuple]] = None) -> None:
-    """Печатает лабиринт в консоль; путь помечается '*', старт 'S', финиш 'E'."""
+    """Печатает лабиринт в консоль."""
     sol_set = set(solution) if solution else set()
     start = solution[0] if solution else None
     goal = solution[-1] if solution else None
@@ -40,32 +40,29 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Примеры:\n"
-            "  python main.py generate --width 10 --height 10 --text maze.txt --image maze.png\n"
-            "  python main.py solve --text maze.txt --solve-image solved.png\n"
-            "  python main.py solve --image maze.png --scale 12 --solve-image solved.png\n"
+            "  python main.py generate --width 10 --height 8 --output-text maze.txt --output-image maze.png\n"
+            "  python main.py solve --input-text maze.txt --output-image solved.png\n"
+            "  python main.py solve --input-image maze.png --output-image solved.png\n"
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     # --- generate ---
     p_gen = sub.add_parser("generate", help="Сгенерировать лабиринт")
-    p_gen.add_argument("--width", type=int, required=True, help="Ширина в клетках")
-    p_gen.add_argument("--height", type=int, required=True, help="Высота в клетках")
-    p_gen.add_argument("--seed", type=int, default=None, help="Зерно ГСЧ")
-    p_gen.add_argument("--output-text", help="Сохранить в текстовый файл")
-    p_gen.add_argument("--output-image", help="Сохранить в изображение")
-    p_gen.add_argument("--cell-size", type=int, default=12,
-                       help="Размер клетки изображения (по умолчанию 12)")
+    p_gen.add_argument("--width", type=int, required=True)
+    p_gen.add_argument("--height", type=int, required=True)
+    p_gen.add_argument("--seed", type=int, default=None)
+    p_gen.add_argument("--output-text")
+    p_gen.add_argument("--output-image")
+    p_gen.add_argument("--cell-size", type=int, default=12)
 
     # --- solve ---
     p_sol = sub.add_parser("solve", help="Решить лабиринт")
-    p_sol.add_argument("--input-text", help="Загрузить из текстового файла")
-    p_sol.add_argument("--input-image", help="Загрузить из изображения")
-    p_sol.add_argument("--scale", type=int, default=None,
-                       help="Во сколько раз сжать изображение при загрузке "
-                            "(по умолчанию — автоопределение)")
-    p_sol.add_argument("--output-text", help="Сохранить решённый лабиринт в текст")
-    p_sol.add_argument("--output-image", help="Сохранить решение в изображение")
+    p_sol.add_argument("--input-text")
+    p_sol.add_argument("--input-image")
+    p_sol.add_argument("--scale", type=int, default=None)
+    p_sol.add_argument("--output-text")
+    p_sol.add_argument("--output-image")
     p_sol.add_argument("--cell-size", type=int, default=12)
 
     args = parser.parse_args()
@@ -81,29 +78,29 @@ def main() -> None:
               f"({len(grid)}x{len(grid[0])} ячеек сетки)")
         _print_maze(grid)
 
-        if args.text:
-            save_maze_text(grid, args.text)
-            print(f"Текст сохранён: {args.text}")
-        if args.image:
-            save_maze_image(grid, args.image, cell_size=args.cell_size)
-            print(f"Изображение сохранено: {args.image}")
+        if args.output_text:
+            save_maze_text(grid, args.output_text)
+            print(f"Текст сохранён: {args.output_text}")
+        if args.output_image:
+            save_maze_image(grid, args.output_image, cell_size=args.cell_size)
+            print(f"Изображение сохранено: {args.output_image}")
         return
 
     # --- solve ---
-    if args.text:
+    if args.input_text:
         try:
-            grid = load_maze_text(args.text)
+            grid = load_maze_text(args.input_text)
         except (OSError, ValueError) as exc:
             print(f"Ошибка загрузки текста: {exc}", file=sys.stderr)
             sys.exit(1)
-    elif args.image:
+    elif args.input_image:
         try:
-            grid = load_maze_image(args.image, scale=args.scale)
+            grid = load_maze_image(args.input_image, scale=args.scale)
         except (OSError, ValueError) as exc:
             print(f"Ошибка загрузки изображения: {exc}", file=sys.stderr)
             sys.exit(1)
     else:
-        print("Укажите --text или --image", file=sys.stderr)
+        print("Укажите --input-text или --input-image", file=sys.stderr)
         sys.exit(1)
 
     try:
@@ -122,10 +119,10 @@ def main() -> None:
     if args.output_text:
         save_maze_text(grid, args.output_text)
         print(f"Сохранено в текст: {args.output_text}")
-    if args.solve_image:
-        save_maze_image(grid, args.solve_image,
+    if args.output_image:
+        save_maze_image(grid, args.output_image,
                         cell_size=args.cell_size, solution=path)
-        print(f"Сохранено изображение с решением: {args.solve_image}")
+        print(f"Сохранено изображение с решением: {args.output_image}")
 
 
 if __name__ == "__main__":

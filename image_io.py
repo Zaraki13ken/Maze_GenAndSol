@@ -3,6 +3,7 @@
 from typing import List, Optional, Tuple
 
 from PIL import Image, ImageDraw
+from math import gcd
 
 Grid = List[List[int]]
 Point = Tuple[int, int]
@@ -17,7 +18,7 @@ GOAL_COLOR = (50, 100, 220)
 def save_maze_image(grid: Grid, path: str,
                     cell_size: int = 12,
                     solution: Optional[List[Point]] = None) -> None:
-    """Сохраняет лабиринт как PNG/JPG (масштабируя каждый пиксель в cell_size)."""
+    """Сохраняет лабиринт как PNG/JPG."""
     rows, cols = len(grid), len(grid[0])
     img = Image.new("RGB", (cols * cell_size, rows * cell_size), PASS_COLOR)
     draw = ImageDraw.Draw(img)
@@ -53,35 +54,73 @@ def save_maze_image(grid: Grid, path: str,
 def _detect_scale(img: Image.Image) -> int:
     """Автоопределение масштаба клеток по изображению.
 
-    Смотрит на блок однородных пикселей в левом верхнем углу
-    (обычно это стена), считает его ширину и высоту.
+    Анализирует горизонтальные и вертикальные переходы цвета
+    и берёт их наибольший общий делитель.
     """
     w, h = img.size
-    if w == 0 or h == 0:
+    if w < 2 or h < 2:
         return 1
 
     pixels = img.load()
-    first = pixels[0, 0]
 
-    # Размер по горизонтали
-    scale_x = 1
-    while scale_x < w and pixels[scale_x, 0] == first:
-        scale_x += 1
+    # Собираем расстояния между сменами цвета по строке y=0
+    row_changes = []
+    last = pixels[0, 0]
+    run = 1
+    for x in range(1, w):
+        cur = pixels[x, 0]
+        if cur == last:
+            run += 1
+        else:
+            row_changes.append(run)
+            run = 1
+            last = cur
+    row_changes.append(run)
 
-    # Размер по вертикали
-    scale_y = 1
-    while scale_y < h and pixels[0, scale_y] == first:
-        scale_y += 1
+    # По столбцу x=0
+    col_changes = []
+    last = pixels[0, 0]
+    run = 1
+    for y in range(1, h):
+        cur = pixels[0, y]
+        if cur == last:
+            run += 1
+        else:
+            col_changes.append(run)
+            run = 1
+            last = cur
+    col_changes.append(run)
 
-    return min(scale_x, scale_y)
+    # Если все переходы имеют общий делитель > 1 — это масштаб
+    all_runs = [r for r in row_changes + col_changes if r > 1]
+    if not all_runs:
+        return 1
+
+    g = all_runs[0]
+    for r in all_runs[1:]:
+        g = gcd(g, r)
+        if g == 1:
+            return 1
+    return max(1, g)
+
+
+def _is_wall(pixel: Tuple[int, int, int], threshold: int = 128) -> bool:
+    """Определяет, является ли пиксель стеной.
+
+    Стена — тёмный и серый пиксель. Цветные пиксели (путь, старт, финиш)
+    считаются проходами, даже если они тёмные.
+    """
+    r, g, b = pixel
+    brightness = (r + g + b) / 3
+    saturation = max(r, g, b) - min(r, g, b)
+    # Тёмный и серый (низкая насыщенность) → стена
+    return brightness < threshold and saturation < 40
 
 
 def load_maze_image(path: str, threshold: int = 128,
                     scale: Optional[int] = None) -> Grid:
-    """Загружает лабиринт из изображения.
-    Тёмные пиксели считаются стенами, светлые — проходами.
-    """
-    img = Image.open(path).convert("L")
+    """Загружает лабиринт из изображения (в т.ч. с нанесённым маршрутом)."""
+    img = Image.open(path).convert("RGB")
     if scale is None:
         scale = _detect_scale(img)
     if scale > 1:
@@ -97,6 +136,6 @@ def load_maze_image(path: str, threshold: int = 128,
     for y in range(h):
         row = []
         for x in range(w):
-            row.append(1 if pixels[x, y] < threshold else 0)
+            row.append(1 if _is_wall(pixels[x, y], threshold) else 0)
         grid.append(row)
     return grid
